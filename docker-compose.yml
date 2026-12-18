@@ -1,0 +1,37 @@
+name: vigia
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: vigia
+      POSTGRES_USER: vigia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solo-para-desarrollo}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vigia -d vigia"]
+      interval: 5s
+      retries: 10
+
+  simulador:
+    build: .
+    image: vigia:0.2
+    command: ["python", "-m", "app.simulador"]
+    environment:
+      SIM_ESCUCHA: 0.0.0.0
+
+  vigia:
+    image: vigia:0.2
+    depends_on:
+      db: { condition: service_healthy }
+      simulador: { condition: service_started }
+    environment:
+      DATABASE_URL: postgresql+psycopg://vigia:${POSTGRES_PASSWORD:-solo-para-desarrollo}@db:5432/vigia
+      SIM_HOST: simulador
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes: [datos:/datos]
+    ports: ["127.0.0.1:8000:8000"]
+
+volumes:
+  pg:
+  datos:
